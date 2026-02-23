@@ -2,6 +2,43 @@
 
 Lightweight, parallel HTTP fetching library for Emacs using `url-retrieve` with configurable concurrency limits.
 
+## Why Use This Library?
+
+While Emacs has several HTTP libraries, `async-http-queue-fetch-urls` fills a specific need: **high-level batch HTTP fetching with controlled concurrency**.
+
+### Comparison with Existing Solutions
+
+**Built-in `url-queue-retrieve`**
+- ❌ Low-level API: Requires manual callback management per URL
+- ❌ No batch processing: Must write your own loop and aggregation
+- ❌ Global configuration: Uses global variables instead of per-call parameters
+- ❌ Order not preserved: Results arrive in completion order, not request order
+
+**Third-party libraries ([plz.el](https://github.com/alphapapa/plz.el), [request.el](https://github.com/tkf/emacs-request))**
+- ❌ Single-request focused: Designed for one URL at a time
+- ❌ No built-in queuing: Manual implementation needed for batch operations
+- 🟡 External dependencies: Some require curl (though more performant)
+
+**This library (`async-http-queue-fetch-urls`)**
+- ✅ High-level batch API: One function call for multiple URLs
+- ✅ Order preservation: Results vector matches input URL order
+- ✅ Per-call configuration: Keyword arguments instead of global state
+- ✅ Configurable parser: JSON by default, customizable or raw text
+- ✅ Progress tracking: Automatic messages for large batches
+- ✅ No external dependencies: Only built-in `url-retrieve`
+- ✅ Clean callback pattern: Single callback with all results
+
+### When to Use This Library
+
+Use `async-http-queue-fetch-urls` when you need to:
+- Fetch multiple URLs in parallel (API endpoints, RSS feeds, web scraping)
+- Control concurrency to avoid overwhelming servers
+- Maintain result order corresponding to input URLs
+- Get all results in a single callback with simple error handling
+- Parse responses consistently (JSON, XML, or custom formats)
+
+For single requests or curl-based performance, consider [plz.el](https://github.com/alphapapa/plz.el) or [request.el](https://github.com/tkf/emacs-request) instead.
+
 ## Features
 
 - Parallel downloads with configurable concurrency (default: 5)
