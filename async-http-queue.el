@@ -1,4 +1,4 @@
-;;; async-http-queue-fetch-urls.el --- Async HTTP queue with parallel fetching -*- lexical-binding: t -*-
+;;; async-http-queue.el --- Async HTTP queue with parallel fetching -*- lexical-binding: t -*-
 
 ;; Copyright (C) 2025 Andros Fenollosa
 
@@ -6,7 +6,7 @@
 ;; Keywords: comm, processes, http
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "28.1"))
-;; URL: https://git.andros.dev/andros/async-http-queue-fetch-urls-el
+;; URL: https://git.andros.dev/andros/async-http-queue-el
 
 ;; This program is free software; you can redistribute it and/or modify
 ;; it under the terms of the GNU General Public License as published by
@@ -36,7 +36,7 @@
 ;;
 ;; Example usage:
 ;;
-;;   (async-http-queue-fetch-urls
+;;   (async-http-queue
 ;;    '("https://api.example.com/posts/1"
 ;;      "https://api.example.com/posts/2"
 ;;      "https://api.example.com/posts/3")
@@ -256,13 +256,13 @@ Includes automatic timeout handling."
 ;;;; Public API
 
 ;;;###autoload
-(cl-defun async-http-queue-fetch-urls (urls
-                                       &key
-                                       (callback nil)
-                                       (error-callback nil)
-                                       (max-concurrent 5)
-                                       (timeout 10)
-                                       (parser #'json-parse-buffer))
+(cl-defun async-http-queue (urls
+                            &key
+                            (callback nil)
+                            (error-callback nil)
+                            (max-concurrent 5)
+                            (timeout 10)
+                            (parser #'json-parse-buffer))
   "Fetch URLS asynchronously in parallel and call CALLBACK with results.
 
 URLS should be a list of URL strings to fetch.
@@ -285,7 +285,7 @@ Returns immediately and processes URLs in parallel.
 
 Example:
 
-  (async-http-queue-fetch-urls
+  (async-http-queue
    \\='(\"https://api.example.com/posts/1\"
      \"https://api.example.com/posts/2\"
      \"https://api.example.com/posts/3\")
@@ -315,6 +315,6 @@ Example:
       (message "Fetching %d URL%s..." n (if (> n 1) "s" ""))
       (async-http-queue--process state))))
 
-(provide 'async-http-queue-fetch-urls)
+(provide 'async-http-queue)
 
-;;; async-http-queue-fetch-urls.el ends here
+;;; async-http-queue.el ends here

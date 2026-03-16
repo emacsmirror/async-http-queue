@@ -1,10 +1,10 @@
-# Async HTTP Queue Fetch URLs
+# Async HTTP Queue
 
 Lightweight, parallel HTTP fetching library for Emacs using `url-retrieve` with configurable concurrency limits.
 
 ## Why Use This Library?
 
-While Emacs has several HTTP libraries, `async-http-queue-fetch-urls` fills a specific need: **high-level batch HTTP fetching with controlled concurrency**.
+While Emacs has several HTTP libraries, `async-http-queue` fills a specific need: **high-level batch HTTP fetching with controlled concurrency**.
 
 ### Comparison with Existing Solutions
 
@@ -19,7 +19,7 @@ While Emacs has several HTTP libraries, `async-http-queue-fetch-urls` fills a sp
 - ❌ No built-in queuing: Manual implementation needed for batch operations
 - 🟡 External dependencies: Some require curl (though more performant)
 
-**This library (`async-http-queue-fetch-urls`)**
+**This library (`async-http-queue`)**
 - ✅ High-level batch API: One function call for multiple URLs
 - ✅ Order preservation: Results vector matches input URL order
 - ✅ Per-call configuration: Keyword arguments instead of global state
@@ -30,7 +30,7 @@ While Emacs has several HTTP libraries, `async-http-queue-fetch-urls` fills a sp
 
 ### When to Use This Library
 
-Use `async-http-queue-fetch-urls` when you need to:
+Use `async-http-queue` when you need to:
 - Fetch multiple URLs in parallel (API endpoints, RSS feeds, web scraping)
 - Control concurrency to avoid overwhelming servers
 - Maintain result order corresponding to input URLs
@@ -57,16 +57,16 @@ Emacs 28.1 or later.
 ### use-package with :vc (Emacs 29+)
 
 ```el
-(use-package async-http-queue-fetch-urls
-  :vc (:url "https://git.andros.dev/andros/async-http-queue-fetch-urls-el"
+(use-package async-http-queue
+  :vc (:url "https://git.andros.dev/andros/async-http-queue-el"
        :rev :newest))
 ```
 
 ### use-package with :load-path
 
 ```el
-(use-package async-http-queue-fetch-urls
-  :load-path "/path/to/async-http-queue-fetch-urls-el")
+(use-package async-http-queue
+  :load-path "/path/to/async-http-queue-el")
 ```
 
 ### Manual
@@ -74,14 +74,14 @@ Emacs 28.1 or later.
 Clone the repository and add to your `load-path`:
 
 ```bash
-git clone https://git.andros.dev/andros/async-http-queue-fetch-urls-el.git
+git clone https://git.andros.dev/andros/async-http-queue-el.git
 ```
 
 Then in your config:
 
 ```el
-(add-to-list 'load-path "/path/to/async-http-queue-fetch-urls-el")
-(require 'async-http-queue-fetch-urls)
+(add-to-list 'load-path "/path/to/async-http-queue-el")
+(require 'async-http-queue)
 ```
 
 ## Usage
@@ -89,7 +89,7 @@ Then in your config:
 ### Basic JSON API Example
 
 ```el
-(async-http-queue-fetch-urls
+(async-http-queue
  '("https://api.example.com/posts/1"
    "https://api.example.com/posts/2"
    "https://api.example.com/posts/3")
@@ -103,7 +103,7 @@ Then in your config:
 ### Custom Concurrency and Timeout
 
 ```el
-(async-http-queue-fetch-urls
+(async-http-queue
  my-url-list
  :max-concurrent 10
  :timeout 20
@@ -114,7 +114,7 @@ Then in your config:
 ### Raw Text Instead of JSON
 
 ```el
-(async-http-queue-fetch-urls
+(async-http-queue
  '("https://example.com/page1.html"
    "https://example.com/page2.html")
  :parser nil  ; Return raw text
@@ -127,7 +127,7 @@ Then in your config:
 ### Custom Parser
 
 ```el
-(async-http-queue-fetch-urls
+(async-http-queue
  '("https://example.com/data.xml")
  :parser (lambda ()
            (libxml-parse-xml-region (point) (point-max)))
@@ -138,7 +138,7 @@ Then in your config:
 ### Error Handling
 
 ```el
-(async-http-queue-fetch-urls
+(async-http-queue
  my-urls
  :callback (lambda (results)
              (let ((successful (seq-filter #'identity results)))
@@ -151,10 +151,10 @@ Then in your config:
 
 ## API
 
-### async-http-queue-fetch-urls
+### async-http-queue
 
 ```
-(async-http-queue-fetch-urls URLS &key CALLBACK ERROR-CALLBACK MAX-CONCURRENT TIMEOUT PARSER)
+(async-http-queue URLS &key CALLBACK ERROR-CALLBACK MAX-CONCURRENT TIMEOUT PARSER)
 ```
 
 Fetch URLS asynchronously in parallel and call CALLBACK with results.
