@@ -54,6 +54,12 @@ Emacs 28.1 or later.
 
 ## Installation
 
+### MELPA
+
+```txt
+M-x package-install RET async-http-queue
+```
+
 ### use-package with :vc (Emacs 29+)
 
 ```el
