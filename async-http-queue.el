@@ -4,7 +4,7 @@
 
 ;; Author: Andros Fenollosa <hi@andros.dev>
 ;; Keywords: comm, processes, http
-;; Version: 0.1.0
+;; Version: 0.2.0
 ;; Package-Requires: ((emacs "28.1"))
 ;; URL: https://git.andros.dev/andros/async-http-queue-el
 
@@ -101,72 +101,82 @@ Includes automatic timeout handling."
         (url-buffer nil)
         (timeout (async-http-queue--state-timeout state))
         (parser (async-http-queue--state-parser state)))
+    ;; `url-retrieve' can signal synchronously (DNS failure, connection
+    ;; refused...), so catch it here instead of losing the worker slot
     (setq url-buffer
-          (url-retrieve
-           url
-           (lambda (status)
-             ;; Cancel timeout timer if it exists
-             (when timeout-timer
-               (cancel-timer timeout-timer))
+          (condition-case err
+              (url-retrieve
+               url
+               (lambda (status)
+		 ;; Cancel timeout timer if it exists
+		 (when timeout-timer
+		   (cancel-timer timeout-timer))
 
-             ;; Only execute callback once
-             (unless callback-called
-               (setq callback-called t)
+		 ;; Only execute callback once
+		 (unless callback-called
+		   (setq callback-called t)
 
-               (let ((result nil))
-                 (condition-case err
-                     (progn
-                       ;; Check for errors first
-                       (when (plist-get status :error)
-                         (error "Download failed: %S" (plist-get status :error)))
+		   (let ((result nil))
+                     (condition-case err
+			 (progn
+			   ;; Check for errors first
+			   (when (plist-get status :error)
+                             (error "Download failed: %S" (plist-get status :error)))
 
-                       ;; Check HTTP status
-                       (goto-char (point-min))
-                       (if (re-search-forward "^HTTP/[0-9]\\.[0-9] \\([0-9]\\{3\\}\\)" nil t)
-                           (let ((status-code (string-to-number (match-string 1))))
-                             (if (and (>= status-code 200) (< status-code 300))
-                                 (progn
-                                   ;; Success - extract content
-                                   (goto-char (point-min))
-                                   (when (re-search-forward "\r\n\r\n\\|\n\n" nil t)
-                                     (setq result (if parser
-                                                      (funcall parser)
-                                                    (buffer-substring-no-properties (point) (point-max))))))
-                               ;; HTTP error
-                               (message "HTTP %d error fetching URL: %s" status-code url)
-                               (setq result nil)))
-                         ;; No HTTP status found
-                         (message "Invalid HTTP response for URL: %s" url)
-                         (setq result nil)))
-                   (error
-                    (message "Error fetching URL %s: %s" url (error-message-string err))
-                    (setq result nil)))
+			   ;; Check HTTP status
+			   (goto-char (point-min))
+			   (if (re-search-forward "^HTTP/[0-9]\\.[0-9] \\([0-9]\\{3\\}\\)" nil t)
+                               (let ((status-code (string-to-number (match-string 1))))
+				 (if (and (>= status-code 200) (< status-code 300))
+                                     (progn
+                                       ;; Success - extract content
+                                       (goto-char (point-min))
+                                       (when (re-search-forward "\r\n\r\n\\|\n\n" nil t)
+					 (setq result (if parser
+							  (funcall parser)
+							(buffer-substring-no-properties (point) (point-max))))))
+				   ;; HTTP error
+				   (message "HTTP %d error fetching URL: %s" status-code url)
+				   (setq result nil)))
+                             ;; No HTTP status found
+                             (message "Invalid HTTP response for URL: %s" url)
+                             (setq result nil)))
+                       (error
+			(message "Error fetching URL %s: %s" url (error-message-string err))
+			(setq result nil)))
 
-                 ;; Kill buffer to avoid accumulation
-                 (kill-buffer (current-buffer))
+                     ;; Kill buffer to avoid accumulation
+                     (kill-buffer (current-buffer))
 
-                 ;; Call appropriate callback
-                 (if result
-                     (funcall success-callback result)
-                   (funcall error-callback)))))
-           nil t))
+                     ;; Call appropriate callback
+                     (if result
+			 (funcall success-callback result)
+                       (funcall error-callback)))))
+               nil t)
+            (error
+             (message "Error fetching URL %s: %s" url (error-message-string err))
+             nil)))
 
-    ;; Set up timeout timer
-    (setq timeout-timer
-          (run-at-time timeout nil
-                       (lambda ()
-                         (unless callback-called
-                           (setq callback-called t)
-                           (message "Timeout fetching URL %s (%d seconds)" url timeout)
-                           ;; Kill the url-retrieve buffer if it exists
-                           (when (and url-buffer (buffer-live-p url-buffer))
-                             ;; First kill the process to avoid interactive prompt
-                             (let ((proc (get-buffer-process url-buffer)))
-                               (when (and proc (process-live-p proc))
-                                 (delete-process proc)))
-                             ;; Now kill the buffer safely
-                             (kill-buffer url-buffer))
-                           (funcall error-callback)))))))
+    (if (not url-buffer)
+        (unless callback-called
+          (setq callback-called t)
+          (funcall error-callback))
+      ;; Set up timeout timer
+      (setq timeout-timer
+            (run-at-time timeout nil
+			 (lambda ()
+                           (unless callback-called
+                             (setq callback-called t)
+                             (message "Timeout fetching URL %s (%d seconds)" url timeout)
+                             ;; Kill the url-retrieve buffer if it exists
+                             (when (and url-buffer (buffer-live-p url-buffer))
+                               ;; First kill the process to avoid interactive prompt
+                               (let ((proc (get-buffer-process url-buffer)))
+				 (when (and proc (process-live-p proc))
+                                   (delete-process proc)))
+                               ;; Now kill the buffer safely
+                               (kill-buffer url-buffer))
+                             (funcall error-callback))))))))
 
 (defun async-http-queue--process-next-pending (state)
   "Process the next pending item in STATE's queue if worker slots available."

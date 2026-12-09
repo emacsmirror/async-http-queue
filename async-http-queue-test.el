@@ -47,9 +47,12 @@ CONTENT-TYPE defaults to application/json."
 (defun async-http-queue-test--mock-url-retrieve (responses)
   "Return a function that replace `url-retrieve'.
 RESPONSES is an alist of (URL . RESPONSE-STRING) or (URL . :timeout)
-or (URL . :error).  When a URL is fetched, the corresponding response
-is delivered asynchronously via a timer."
+or (URL . :error) or (URL . :signal).  When a URL is fetched, the
+corresponding response is delivered asynchronously via a timer, except
+:signal, which signals an error synchronously like an unreachable host."
   (lambda (url callback &optional _cbargs _silent)
+    (when (eq (cdr (assoc url responses)) :signal)
+      (error "Could not create connection to %s:443" url))
     (let* ((entry (assoc url responses))
            (response (cdr entry))
            (buf (generate-new-buffer (format " *test-url-%s*" url))))
@@ -635,6 +638,25 @@ is delivered asynchronously via a timer."
       (should error-called)
       (should-not result))))
 
+(ert-deftest async-http-queue-test-fetch-url-synchronous-error ()
+  "Verify an error signaled by `url-retrieve' triggers error callback."
+  (let* ((result nil)
+         (error-called 0)
+         (state (async-http-queue--state-create
+                 :queue nil :active-workers 0 :max-concurrent 5
+                 :timeout 0.1 :parser nil
+                 :completion-callback nil :error-callback nil)))
+    (async-http-queue-test--with-mock
+        '(("http://test/1" . :signal))
+      (async-http-queue--fetch-url
+       state "http://test/1"
+       (lambda (data) (setq result data))
+       (lambda () (cl-incf error-called)))
+      ;; Wait past the timeout to make sure the error callback runs once
+      (sleep-for 0.3)
+      (should (= error-called 1))
+      (should-not result))))
+
 (ert-deftest async-http-queue-test-fetch-url-parser-error ()
   "Verify parser failure triggers error callback."
   (let* ((result nil)
@@ -750,6 +772,29 @@ is delivered asynchronously via a timer."
       (should (null (aref result 1)))
       (should (= (gethash "id" (aref result 2)) 3))
       (should (member "http://test/2" error-urls)))))
+
+(ert-deftest async-http-queue-test-integration-unreachable-host ()
+  "Verify the queue completes when `url-retrieve' signals for a URL."
+  (let* ((result nil)
+         (error-urls nil)
+         (responses `(("http://test/1"
+                        . ,(async-http-queue-test--make-http-response
+                            200 "{\"id\": 1}"))
+                       ("http://test/2" . :signal)
+                       ("http://test/3"
+                        . ,(async-http-queue-test--make-http-response
+                            200 "{\"id\": 3}")))))
+    (async-http-queue-test--with-mock responses
+      (async-http-queue '("http://test/1" "http://test/2" "http://test/3")
+                        :max-concurrent 1
+                        :callback (lambda (r) (setq result r))
+                        :error-callback (lambda (url) (push url error-urls)))
+      (should (async-http-queue-test--wait (lambda () result)))
+      (should (= (length result) 3))
+      (should (= (gethash "id" (aref result 0)) 1))
+      (should (null (aref result 1)))
+      (should (= (gethash "id" (aref result 2)) 3))
+      (should (equal error-urls '("http://test/2"))))))
 
 (ert-deftest async-http-queue-test-integration-all-fail ()
   "Verify all-failure scenario."
